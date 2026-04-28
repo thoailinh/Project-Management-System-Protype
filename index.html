@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BizOps — Quản trị Cơ hội & Dự án</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f14;
+  --bg2:#141720;
+  --bg3:#1c2030;
+  --border:#252a3a;
+  --accent:#3b82f6;
+  --accent2:#10b981;
+  --accent3:#f59e0b;
+  --accent4:#ef4444;
+  --text:#e8eaf0;
+  --text2:#8b92a8;
+  --text3:#525a72;
+  --sidebar:220px;
+  --radius:10px;
+  --font:'Be Vietnam Pro',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;display:flex;font-size:14px;line-height:1.6}
+/* SIDEBAR */
+#sidebar{
+  width:var(--sidebar);min-width:var(--sidebar);background:var(--bg2);
+  border-right:1px solid var(--border);display:flex;flex-direction:column;
+  position:fixed;top:0;left:0;height:100vh;z-index:100;transition:.3s
+}
+.sidebar-logo{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+.sidebar-logo .logo-mark{
+  width:32px;height:32px;background:var(--accent);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;font-weight:700;
+  font-size:13px;color:#fff;letter-spacing:-.5px;margin-bottom:10px
+}
+.sidebar-logo h1{font-size:14px;font-weight:700;color:var(--text);letter-spacing:.5px}
+.sidebar-logo p{font-size:11px;color:var(--text3);margin-top:2px}
+.sidebar-nav{flex:1;padding:12px 10px;overflow-y:auto}
+.nav-label{font-size:10px;font-weight:600;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;padding:8px 8px 4px}
+.nav-item{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;
+  border-radius:8px;cursor:pointer;color:var(--text2);font-size:13px;
+  font-weight:500;transition:.15s;margin-bottom:2px;border:none;background:none;width:100%;text-align:left
+}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:rgba(59,130,246,.15);color:var(--accent)}
+.nav-item .icon{width:16px;height:16px;opacity:.7;flex-shrink:0}
+.nav-item.active .icon{opacity:1}
+.sidebar-footer{padding:12px 10px;border-top:1px solid var(--border)}
+/* TOPBAR */
+#topbar{
+  position:fixed;top:0;left:var(--sidebar);right:0;height:56px;
+  background:var(--bg2);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;z-index:90
+}
+.topbar-title{font-size:15px;font-weight:600;color:var(--text)}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.role-select{
+  background:var(--bg3);border:1px solid var(--border);color:var(--text);
+  padding:6px 12px;border-radius:6px;font-family:var(--font);font-size:12px;
+  cursor:pointer;outline:none
+}
+.user-badge{
+  display:flex;align-items:center;gap:8px;background:var(--bg3);
+  border:1px solid var(--border);padding:5px 12px;border-radius:6px;font-size:12px
+}
+.avatar{width:24px;height:24px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff}
+/* MAIN */
+#main{margin-left:var(--sidebar);margin-top:56px;padding:24px;flex:1;min-height:calc(100vh - 56px)}
+/* PAGES */
+.page{display:none}
+.page.active{display:block}
+/* CARDS */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.kpi-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px 20px;position:relative;overflow:hidden
+}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--kpi-color,var(--accent))}
+.kpi-label{font-size:11px;color:var(--text2);font-weight:500;letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px}
+.kpi-value{font-size:24px;font-weight:700;color:var(--text);font-family:var(--mono);letter-spacing:-1px}
+.kpi-sub{font-size:11px;color:var(--text3);margin-top:4px}
+.kpi-icon{position:absolute;right:16px;top:50%;transform:translateY(-50%);opacity:.08;font-size:40px}
+/* CHARTS */
+.chart-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-bottom:24px}
+.chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.chart-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:16px}
+/* TABLE */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.section-title{font-size:15px;font-weight:600;color:var(--text)}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 14px;
+  border-radius:7px;font-family:var(--font);font-size:12px;font-weight:600;
+  cursor:pointer;border:none;transition:.15s
+}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#2563eb}
+.btn-sm{padding:4px 10px;font-size:11px;border-radius:5px}
+.btn-ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.btn-ghost:hover{color:var(--text);background:var(--bg3)}
+.btn-danger{background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.2)}
+.btn-danger:hover{background:rgba(239,68,68,.25)}
+.btn-success{background:rgba(16,185,129,.15);color:#10b981;border:1px solid rgba(16,185,129,.2)}
+.table-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{background:var(--bg3);color:var(--text2);font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:11px 14px;border-bottom:1px solid var(--border);color:var(--text);font-size:13px}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+/* BADGES */
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;gap:4px}
+.badge-blue{background:rgba(59,130,246,.15);color:#60a5fa}
+.badge-yellow{background:rgba(245,158,11,.15);color:#fbbf24}
+.badge-green{background:rgba(16,185,129,.15);color:#34d399}
+.badge-red{background:rgba(239,68,68,.15);color:#f87171}
+.badge-purple{background:rgba(139,92,246,.15);color:#a78bfa}
+.badge-gray{background:rgba(100,116,139,.15);color:#94a3b8}
+/* MODAL */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)
+}
+.modal-overlay.open{display:flex}
+.modal{
+  background:var(--bg2);border:1px solid var(--border);border-radius:14px;
+  padding:28px;width:560px;max-width:95vw;max-height:90vh;overflow-y:auto
+}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:20px;color:var(--text)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group.full{grid-column:1/-1}
+label{font-size:11px;font-weight:600;color:var(--text2);letter-spacing:.3px;text-transform:uppercase}
+input,select,textarea{
+  background:var(--bg3);border:1px solid var(--border);color:var(--text);
+  padding:8px 12px;border-radius:7px;font-family:var(--font);font-size:13px;
+  outline:none;transition:.15s;width:100%
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+select option{background:var(--bg2)}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+/* MAP */
+#map{height:500px;border-radius:var(--radius);overflow:hidden}
+.leaflet-container{background:#141720}
+/* PROGRESS */
+.progress-bar-wrap{background:var(--bg3);border-radius:20px;height:6px;overflow:hidden;flex:1}
+.progress-bar-fill{height:100%;border-radius:20px;background:var(--accent);transition:.5s}
+/* FILTER BAR */
+.filter-bar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.filter-bar input,.filter-bar select{width:auto;min-width:140px}
+/* EMPTY */
+.empty{text-align:center;padding:40px;color:var(--text3);font-size:13px}
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+/* TOAST */
+#toast{
+  position:fixed;bottom:24px;right:24px;z-index:999;
+  background:var(--bg2);border:1px solid var(--border);
+  border-left:3px solid var(--accent2);
+  padding:12px 18px;border-radius:8px;font-size:13px;
+  transform:translateY(80px);opacity:0;transition:.3s;pointer-events:none;
+  display:flex;align-items:center;gap:10px;max-width:320px
+}
+#toast.show{transform:translateY(0);opacity:1}
+#toast.toast-warn{border-left-color:#f59e0b}
+#toast.toast-error{border-left-color:#ef4444}
+#toast.toast-success{border-left-color:#10b981}
+/* CONFIRM DIALOG */
+#confirm-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:300;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)
+}
+#confirm-overlay.open{display:flex}
+#confirm-box{
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  padding:24px;width:340px;max-width:90vw
+}
+#confirm-title{font-size:15px;font-weight:700;margin-bottom:8px;color:var(--text)}
+#confirm-msg{font-size:13px;color:var(--text2);margin-bottom:20px;line-height:1.5}
+#confirm-actions{display:flex;justify-content:flex-end;gap:10px}
+/* MOBILE MENU BTN */
+#menu-btn{
+  display:none;background:none;border:none;cursor:pointer;
+  color:var(--text);padding:4px;
+}
+@media(max-width:768px){
+  #menu-btn{display:flex;align-items:center;justify-content:center}
+}
+@media(max-width:768px){
+  :root{--sidebar:0px}
+  #sidebar{transform:translateX(-220px)}
+  #sidebar.open{transform:translateX(0);width:220px}
+  #main{margin-left:0}
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  .chart-grid{grid-template-columns:1fr}
+  .form-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">BO</div>
+    <h1>BizOps</h1>
+    <p>Quản trị Cơ hội & Dự án</p>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-label">Tổng quan</div>
+    <button class="nav-item active" data-page="dashboard">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+      Dashboard
+    </button>
+    <div class="nav-label" style="margin-top:8px">Nghiệp vụ</div>
+    <button class="nav-item" data-page="opportunities">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg>
+      Cơ hội KD
+    </button>
+    <button class="nav-item" data-page="projects">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="12" height="9" rx="1"/><path d="M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1"/><line x1="5" y1="8" x2="11" y2="8"/><line x1="5" y1="11" x2="9" y2="11"/></svg>
+      Dự án
+    </button>
+    <button class="nav-item" data-page="map">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1C5.8 1 4 2.8 4 5c0 3 4 9 4 9s4-6 4-9c0-2.2-1.8-4-4-4z"/><circle cx="8" cy="5" r="1.5"/></svg>
+      Bản đồ
+    </button>
+    <button class="nav-item" data-page="report">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="13" x2="2" y2="3"/><polyline points="2,13 5,9 8,11 11,7 14,4"/></svg>
+      Báo cáo tiến độ
+    </button>
+  </div>
+  <div class="sidebar-footer">
+    <div style="font-size:11px;color:var(--text3);text-align:center">v1.0.0 · Prototype</div>
+  </div>
+</nav>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div style="display:flex;align-items:center;gap:12px">
+    <button id="menu-btn" onclick="toggleSidebar()">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="2" y1="5" x2="18" y2="5"/><line x1="2" y1="10" x2="18" y2="10"/><line x1="2" y1="15" x2="18" y2="15"/></svg>
+    </button>
+    <span class="topbar-title" id="topbar-title">Dashboard</span>
+  </div>
+  <div class="topbar-right">
+    <button class="btn btn-ghost btn-sm" onclick="confirmReset()" title="Đặt lại dữ liệu mẫu" style="font-size:11px">↺ Reset Data</button>
+    <select class="role-select" id="role-select" onchange="switchRole(this.value)">
+      <option value="admin">👑 Admin</option>
+      <option value="manager">📊 Trưởng phòng KD — Lê Văn C</option>
+      <option value="staff_a">👤 NV KD — Nguyễn Văn A</option>
+      <option value="staff_b">👤 NV KD — Trần Thị B</option>
+    </select>
+    <div class="user-badge">
+      <div class="avatar" id="user-avatar">AD</div>
+      <span id="user-name" style="font-size:12px;color:var(--text2)">Admin</span>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main id="main">
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="kpi-grid">
+      <div class="kpi-card" style="--kpi-color:#3b82f6">
+        <div class="kpi-label">Tổng Pipeline Value</div>
+        <div class="kpi-value" id="kpi-pipeline">—</div>
+        <div class="kpi-sub">Tổng giá trị cơ hội đang mở</div>
+        <div class="kpi-icon">💼</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#10b981">
+        <div class="kpi-label">Tổng Doanh thu</div>
+        <div class="kpi-value" id="kpi-revenue">—</div>
+        <div class="kpi-sub">Cơ hội chốt thành công</div>
+        <div class="kpi-icon">📈</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#f59e0b">
+        <div class="kpi-label">Tổng Chi phí</div>
+        <div class="kpi-value" id="kpi-cost">—</div>
+        <div class="kpi-sub">Chi phí thực tế các dự án</div>
+        <div class="kpi-icon">💰</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#8b5cf6">
+        <div class="kpi-label">ROI</div>
+        <div class="kpi-value" id="kpi-roi">—</div>
+        <div class="kpi-sub">(Doanh thu − Chi phí) / Chi phí</div>
+        <div class="kpi-icon">🎯</div>
+      </div>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">Cơ hội theo địa bàn</div>
+        <div style="position:relative;height:260px"><canvas id="chart-region"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Doanh thu theo tháng (2024)</div>
+        <div style="position:relative;height:260px"><canvas id="chart-monthly"></canvas></div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Cơ hội gần đây</th><th>Khách hàng</th><th>Địa bàn</th><th>Giá trị</th><th>Trạng thái</th>
+        </tr></thead>
+        <tbody id="dash-recent"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- OPPORTUNITIES -->
+  <div class="page" id="page-opportunities">
+    <div class="section-header">
+      <div class="section-title">Quản lý Cơ hội Kinh doanh</div>
+      <button class="btn btn-primary" id="btn-add-opp" onclick="openOppModal()">+ Thêm cơ hội</button>
+    </div>
+    <div class="filter-bar">
+      <input type="text" id="opp-search" placeholder="Tìm kiếm..." oninput="renderOpps()">
+      <select id="opp-filter-region" onchange="renderOpps()">
+        <option value="">Tất cả địa bàn</option>
+        <option>Hà Nội</option><option>TP.HCM</option><option>Đà Nẵng</option><option>Cần Thơ</option>
+      </select>
+      <select id="opp-filter-status" onchange="renderOpps()">
+        <option value="">Tất cả trạng thái</option>
+        <option>Mới</option><option>Đang đàm phán</option><option>Chốt thành công</option><option>Thất bại</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Tên cơ hội</th><th>Khách hàng</th><th>Giá trị</th><th>Địa bàn</th>
+          <th>Dự kiến chốt</th><th>Phụ trách</th><th>Trạng thái</th><th>Hành động</th>
+        </tr></thead>
+        <tbody id="opp-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PROJECTS -->
+  <div class="page" id="page-projects">
+    <div class="section-header">
+      <div class="section-title">Quản lý Dự án</div>
+      <button class="btn btn-primary" id="btn-add-proj" onclick="openProjModal()">+ Thêm dự án</button>
+    </div>
+    <div class="filter-bar">
+      <input type="text" id="proj-search" placeholder="Tìm kiếm..." oninput="renderProjects()">
+      <select id="proj-filter-region" onchange="renderProjects()">
+        <option value="">Tất cả địa bàn</option>
+        <option>Hà Nội</option><option>TP.HCM</option><option>Đà Nẵng</option><option>Cần Thơ</option>
+      </select>
+      <select id="proj-filter-status" onchange="renderProjects()">
+        <option value="">Tất cả trạng thái</option>
+        <option>Ký hợp đồng</option><option>Triển khai</option><option>Hoàn thành</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Tên dự án</th><th>Mã</th><th>Địa bàn</th><th>Ngân sách</th>
+          <th>Chi phí TT</th><th>Bắt đầu</th><th>Kết thúc</th><th>Trạng thái</th><th>Hành động</th>
+        </tr></thead>
+        <tbody id="proj-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="page" id="page-map">
+    <div class="section-header">
+      <div class="section-title">Bản đồ theo địa bàn</div>
+      <div style="display:flex;gap:10px;align-items:center;font-size:12px;color:var(--text2)">
+        <span>🔵 Cơ hội</span><span>🟢 Dự án</span>
+      </div>
+    </div>
+    <div id="map"></div>
+  </div>
+
+  <!-- REPORT -->
+  <div class="page" id="page-report">
+    <div class="section-header">
+      <div class="section-title">Báo cáo Tiến độ Dự án</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost btn-sm" onclick="exportReport()">📥 Xuất CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨️ In báo cáo</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Tên dự án</th><th>Địa bàn</th><th>Bắt đầu</th><th>Kết thúc KH</th>
+          <th>Ngân sách</th><th>Chi phí TT</th><th>% Hoàn thành</th><th>Trạng thái</th>
+        </tr></thead>
+        <tbody id="report-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL: Opportunity -->
+<div class="modal-overlay" id="modal-opp">
+  <div class="modal">
+    <div class="modal-title" id="modal-opp-title">Thêm Cơ hội Kinh doanh</div>
+    <div class="form-grid">
+      <div class="form-group full"><label>Tên cơ hội *</label><input id="f-opp-name" placeholder="VD: Dự án ERP Công ty ABC"></div>
+      <div class="form-group"><label>Khách hàng *</label><input id="f-opp-customer" placeholder="Tên khách hàng"></div>
+      <div class="form-group"><label>Giá trị (VNĐ) *</label><input id="f-opp-value" type="number" placeholder="0"></div>
+      <div class="form-group"><label>Địa bàn (Tỉnh) *</label>
+        <select id="f-opp-region">
+          <option>Hà Nội</option><option>TP.HCM</option><option>Đà Nẵng</option><option>Cần Thơ</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Ngày dự kiến chốt</label><input id="f-opp-closedate" type="date"></div>
+      <div class="form-group"><label>Người phụ trách</label>
+        <select id="f-opp-owner">
+          <option>Nguyễn Văn A</option><option>Trần Thị B</option><option>Lê Văn C</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Trạng thái</label>
+        <select id="f-opp-status">
+          <option>Mới</option><option>Đang đàm phán</option><option>Chốt thành công</option><option>Thất bại</option>
+        </select>
+      </div>
+      <div class="form-group full"><label>Ghi chú</label><textarea id="f-opp-note" rows="2" placeholder="Ghi chú thêm..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-opp')">Hủy</button>
+      <button class="btn btn-primary" onclick="saveOpp()">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Project -->
+<div class="modal-overlay" id="modal-proj">
+  <div class="modal">
+    <div class="modal-title" id="modal-proj-title">Thêm Dự án</div>
+    <div class="form-grid">
+      <div class="form-group full"><label>Tên dự án *</label><input id="f-proj-name" placeholder="VD: Triển khai hệ thống CRM"></div>
+      <div class="form-group"><label>Mã dự án *</label><input id="f-proj-code" placeholder="VD: PRJ-001"></div>
+      <div class="form-group"><label>Địa bàn *</label>
+        <select id="f-proj-region">
+          <option>Hà Nội</option><option>TP.HCM</option><option>Đà Nẵng</option><option>Cần Thơ</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Ngày bắt đầu</label><input id="f-proj-start" type="date"></div>
+      <div class="form-group"><label>Ngày kết thúc</label><input id="f-proj-end" type="date"></div>
+      <div class="form-group"><label>Ngân sách (VNĐ)</label><input id="f-proj-budget" type="number" placeholder="0"></div>
+      <div class="form-group"><label>Chi phí thực tế (VNĐ)</label><input id="f-proj-cost" type="number" placeholder="0"></div>
+      <div class="form-group"><label>Trạng thái</label>
+        <select id="f-proj-status">
+          <option>Ký hợp đồng</option><option>Triển khai</option><option>Hoàn thành</option>
+        </select>
+      </div>
+      <div class="form-group full"><label>Ghi chú</label><textarea id="f-proj-note" rows="2" placeholder="Ghi chú thêm..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-proj')">Hủy</button>
+      <button class="btn btn-primary" onclick="saveProj()">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- CONFIRM DIALOG -->
+<div id="confirm-overlay">
+  <div id="confirm-box">
+    <div id="confirm-title">Xác nhận</div>
+    <div id="confirm-msg"></div>
+    <div id="confirm-actions">
+      <button class="btn btn-ghost" id="confirm-cancel">Hủy</button>
+      <button class="btn btn-danger" id="confirm-ok">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ SEED DATA ============
+const SEED_OPPS = [
+  {id:1,name:'ERP cho Tập đoàn Bình Minh',customer:'Tập đoàn Bình Minh',value:2800000000,region:'Hà Nội',closeDate:'2024-10-15',owner:'Nguyễn Văn A',status:'Đang đàm phán'},
+  {id:2,name:'Hệ thống CRM Ngân hàng Phương Đông',customer:'Ngân hàng Phương Đông',value:4500000000,region:'TP.HCM',closeDate:'2024-09-30',owner:'Trần Thị B',status:'Chốt thành công'},
+  {id:3,name:'Phần mềm quản lý kho Logistics Nam Á',customer:'Công ty Logistics Nam Á',value:1200000000,region:'Đà Nẵng',closeDate:'2024-11-20',owner:'Nguyễn Văn A',status:'Mới'},
+  {id:4,name:'Giải pháp BI cho Tổng công ty Dệt may',customer:'Tổng công ty Dệt may Miền Tây',value:900000000,region:'Cần Thơ',closeDate:'2024-08-15',owner:'Trần Thị B',status:'Chốt thành công'},
+  {id:5,name:'Nền tảng HR cho Công ty Xây dựng Đông Á',customer:'Xây dựng Đông Á',value:650000000,region:'Hà Nội',closeDate:'2024-12-01',owner:'Lê Văn C',status:'Đang đàm phán'},
+  {id:6,name:'IoT Quản lý nhà máy Smart Factory',customer:'Nhà máy Điện tử Phúc Thành',value:3200000000,region:'TP.HCM',closeDate:'2024-10-30',owner:'Nguyễn Văn A',status:'Đang đàm phán'},
+  {id:7,name:'Hệ thống đặt vé du lịch trực tuyến',customer:'Du lịch Hội An Travel',value:480000000,region:'Đà Nẵng',closeDate:'2024-07-20',owner:'Trần Thị B',status:'Thất bại'},
+  {id:8,name:'Phần mềm kế toán Vinafood',customer:'Vinafood Cần Thơ',value:750000000,region:'Cần Thơ',closeDate:'2025-01-15',owner:'Nguyễn Văn A',status:'Mới'},
+];
+const SEED_PROJS = [
+  {id:1,name:'Triển khai CRM Ngân hàng Phương Đông',code:'PRJ-001',region:'TP.HCM',start:'2024-01-10',end:'2024-06-30',budget:4500000000,actualCost:4120000000,status:'Hoàn thành'},
+  {id:2,name:'BI Dashboard Dệt may Miền Tây',code:'PRJ-002',region:'Cần Thơ',start:'2024-03-01',end:'2024-10-31',budget:900000000,actualCost:620000000,status:'Triển khai'},
+  {id:3,name:'ERP Tập đoàn Bình Minh Phase 1',code:'PRJ-003',region:'Hà Nội',start:'2024-05-01',end:'2025-04-30',budget:2800000000,actualCost:800000000,status:'Triển khai'},
+  {id:4,name:'HR System Đông Á',code:'PRJ-004',region:'Hà Nội',start:'2024-08-15',end:'2024-12-31',budget:650000000,actualCost:120000000,status:'Ký hợp đồng'},
+  {id:5,name:'Smart Factory IoT Phúc Thành',code:'PRJ-005',region:'TP.HCM',start:'2024-11-01',end:'2025-08-31',budget:3200000000,actualCost:200000000,status:'Ký hợp đồng'},
+];
+
+// ============ STATE ============
+let opps = [], projects = [], currentRole = 'admin', editOppId = null, editProjId = null;
+
+function init(){
+  const stored = localStorage.getItem('bizops_data');
+  if(stored){
+    const d = JSON.parse(stored);
+    opps = d.opps || SEED_OPPS;
+    projects = d.projs || SEED_PROJS;
+  } else {
+    opps = [...SEED_OPPS];
+    projects = [...SEED_PROJS];
+    save();
+  }
+  // restore last role
+  const savedRole = localStorage.getItem('bizops_role') || 'admin';
+  document.getElementById('role-select').value = savedRole;
+  renderDashboard();
+}
+function save(){
+  localStorage.setItem('bizops_data',JSON.stringify({opps,projs:projects}));
+}
+function nextId(arr){return arr.length ? Math.max(...arr.map(x=>x.id))+1 : 1;}
+
+// ============ ROLE ============
+const ROLES = {
+  admin:{label:'Admin',avatar:'AD'},
+  manager:{label:'Lê Văn C',avatar:'LC'},
+  staff_a:{label:'Nguyễn Văn A',avatar:'VA'},
+  staff_b:{label:'Trần Thị B',avatar:'TB'},
+};
+function switchRole(r){
+  currentRole = r;
+  localStorage.setItem('bizops_role', r);
+  const role = ROLES[r];
+  document.getElementById('user-avatar').textContent = role.avatar;
+  document.getElementById('user-name').textContent = role.label;
+  renderAll();
+  // hide add button for staff
+  const canAdd = r === 'admin' || r === 'manager';
+  document.getElementById('btn-add-opp').style.display = canAdd?'':'none';
+  document.getElementById('btn-add-proj').style.display = r === 'admin' ? '' : 'none';
+}
+function canEditOpp(opp){
+  if(currentRole === 'admin') return true;
+  if(currentRole === 'manager') return true;
+  if(currentRole === 'staff_a') return opp.owner === 'Nguyễn Văn A';
+  if(currentRole === 'staff_b') return opp.owner === 'Trần Thị B';
+  return false;
+}
+function canDeleteOpp(){ return currentRole === 'admin'; }
+function canEditProj(){ return currentRole === 'admin'; }
+
+// ============ UTILS ============
+function fmt(v){
+  if(!v && v!==0) return '—';
+  if(v>=1e9) return (v/1e9).toFixed(1)+'B';
+  if(v>=1e6) return (v/1e6).toFixed(0)+'M';
+  return v.toLocaleString('vi-VN')+'₫';
+}
+function fmtFull(v){return v?Number(v).toLocaleString('vi-VN')+'₫':'—'}
+function statusBadge(s){
+  const map={
+    'Mới':'badge-blue','Đang đàm phán':'badge-yellow',
+    'Chốt thành công':'badge-green','Thất bại':'badge-red',
+    'Ký hợp đồng':'badge-purple','Triển khai':'badge-yellow','Hoàn thành':'badge-green'
+  };
+  return `<span class="badge ${map[s]||'badge-gray'}">${s}</span>`;
+}
+function calcProgress(start, end){
+  const s = new Date(start), e = new Date(end), now = new Date();
+  if(now >= e) return 100;
+  if(now <= s) return 0;
+  return Math.round((now-s)/(e-s)*100);
+}
+
+// ============ NAVIGATION ============
+const pageTitles = {dashboard:'Dashboard',opportunities:'Quản lý Cơ hội KD',projects:'Quản lý Dự án',map:'Bản đồ',report:'Báo cáo Tiến độ'};
+let mapInit = false;
+document.querySelectorAll('.nav-item').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const page = btn.dataset.page;
+    document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById('page-'+page).classList.add('active');
+    document.getElementById('topbar-title').textContent = pageTitles[page];
+    if(page==='map' && !mapInit){ initMap(); mapInit=true; }
+    else if(page==='map') updateMap();
+    if(page==='dashboard') renderDashboard();
+    if(page==='report') renderReport();
+  });
+});
+
+// ============ DASHBOARD ============
+let chartRegion, chartMonthly;
+function renderDashboard(){
+  const openOpps = opps.filter(o=>o.status!=='Thất bại');
+  const pipeline = openOpps.reduce((s,o)=>s+Number(o.value||0),0);
+  const revenue = opps.filter(o=>o.status==='Chốt thành công').reduce((s,o)=>s+Number(o.value||0),0);
+  const cost = projects.reduce((s,p)=>s+Number(p.actualCost||0),0);
+  const roi = cost>0?((revenue-cost)/cost*100).toFixed(1)+'%':'—';
+  document.getElementById('kpi-pipeline').textContent = fmt(pipeline);
+  document.getElementById('kpi-revenue').textContent = fmt(revenue);
+  document.getElementById('kpi-cost').textContent = fmt(cost);
+  document.getElementById('kpi-roi').textContent = roi;
+
+  // recent
+  const recent = [...opps].slice(-5).reverse();
+  document.getElementById('dash-recent').innerHTML = recent.map(o=>`
+    <tr><td>${o.name}</td><td style="color:var(--text2)">${o.customer}</td>
+    <td><span class="badge badge-gray">${o.region}</span></td>
+    <td style="font-family:var(--mono);font-size:12px">${fmt(o.value)}</td>
+    <td>${statusBadge(o.status)}</td></tr>
+  `).join('');
+
+  // chart region
+  const regions = ['Hà Nội','TP.HCM','Đà Nẵng','Cần Thơ'];
+  const regionData = regions.map(r=>opps.filter(o=>o.region===r).length);
+  if(chartRegion) chartRegion.destroy();
+  chartRegion = new Chart(document.getElementById('chart-region'),{
+    type:'bar',
+    data:{labels:regions,datasets:[{
+      label:'Số cơ hội',data:regionData,
+      backgroundColor:['rgba(59,130,246,.7)','rgba(16,185,129,.7)','rgba(245,158,11,.7)','rgba(139,92,246,.7)'],
+      borderRadius:6,borderSkipped:false
+    }]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#8b92a8',font:{size:11}}},
+              y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#8b92a8',font:{size:11},stepSize:1}}}
+    }
+  });
+
+  // chart monthly
+  const months = ['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'];
+  const monthlyData = [0,0,0,450,0,4500,0,900,0,0,0,0].map(v=>v*1e6);
+  opps.filter(o=>o.status==='Chốt thành công'&&o.closeDate).forEach(o=>{
+    const m = new Date(o.closeDate).getMonth();
+    monthlyData[m] += Number(o.value||0);
+  });
+  if(chartMonthly) chartMonthly.destroy();
+  chartMonthly = new Chart(document.getElementById('chart-monthly'),{
+    type:'line',
+    data:{labels:months,datasets:[{
+      label:'Doanh thu',data:monthlyData,
+      borderColor:'#10b981',backgroundColor:'rgba(16,185,129,.08)',
+      tension:.4,fill:true,borderWidth:2,pointRadius:3,pointBackgroundColor:'#10b981'
+    }]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#8b92a8',font:{size:11}}},
+              y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#8b92a8',font:{size:11},
+                callback:v=>v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(0)+'M':v}}}
+    }
+  });
+}
+
+// ============ OPPORTUNITIES ============
+function renderOpps(){
+  const search = document.getElementById('opp-search').value.toLowerCase();
+  const region = document.getElementById('opp-filter-region').value;
+  const status = document.getElementById('opp-filter-status').value;
+  let list = opps.filter(o=>{
+    if(currentRole==='staff_a' && o.owner!=='Nguyễn Văn A') return false;
+    if(currentRole==='staff_b' && o.owner!=='Trần Thị B') return false;
+    if(region && o.region!==region) return false;
+    if(status && o.status!==status) return false;
+    if(search && !o.name.toLowerCase().includes(search) && !o.customer.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  const tbody = document.getElementById('opp-table');
+  if(!list.length){ tbody.innerHTML='<tr><td colspan="8" class="empty">Không có dữ liệu</td></tr>'; return; }
+  tbody.innerHTML = list.map(o=>`
+    <tr>
+      <td style="font-weight:500">${o.name}</td>
+      <td style="color:var(--text2)">${o.customer}</td>
+      <td style="font-family:var(--mono);font-size:12px">${fmt(o.value)}</td>
+      <td><span class="badge badge-gray">${o.region}</span></td>
+      <td style="color:var(--text2);font-size:12px">${o.closeDate||'—'}</td>
+      <td style="color:var(--text2);font-size:12px">${o.owner}</td>
+      <td>${statusBadge(o.status)}</td>
+      <td>
+        ${canEditOpp(o)?`<button class="btn btn-ghost btn-sm" onclick="openOppModal(${o.id})">Sửa</button>`:''}
+        ${canDeleteOpp()?`<button class="btn btn-danger btn-sm" onclick="deleteOpp(${o.id})">Xóa</button>`:''}
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openOppModal(id=null){
+  editOppId = id;
+  document.getElementById('modal-opp-title').textContent = id ? 'Chỉnh sửa Cơ hội' : 'Thêm Cơ hội Kinh doanh';
+  if(id){
+    const o = opps.find(x=>x.id===id);
+    document.getElementById('f-opp-name').value = o.name;
+    document.getElementById('f-opp-customer').value = o.customer;
+    document.getElementById('f-opp-value').value = o.value;
+    document.getElementById('f-opp-region').value = o.region;
+    document.getElementById('f-opp-closedate').value = o.closeDate||'';
+    document.getElementById('f-opp-owner').value = o.owner;
+    document.getElementById('f-opp-status').value = o.status;
+    document.getElementById('f-opp-note').value = o.note||'';
+  } else {
+    ['f-opp-name','f-opp-customer','f-opp-value','f-opp-closedate','f-opp-note'].forEach(id=>document.getElementById(id).value='');
+  }
+  document.getElementById('modal-opp').classList.add('open');
+}
+function saveOpp(){
+  const name = document.getElementById('f-opp-name').value.trim();
+  const customer = document.getElementById('f-opp-customer').value.trim();
+  if(!name||!customer){ toast('Vui lòng điền đầy đủ thông tin bắt buộc','warn'); return; }
+  const data = {
+    name, customer,
+    value: Number(document.getElementById('f-opp-value').value)||0,
+    region: document.getElementById('f-opp-region').value,
+    closeDate: document.getElementById('f-opp-closedate').value,
+    owner: document.getElementById('f-opp-owner').value,
+    status: document.getElementById('f-opp-status').value,
+    note: document.getElementById('f-opp-note').value.trim(),
+  };
+  if(editOppId){
+    const i = opps.findIndex(x=>x.id===editOppId);
+    opps[i] = {...opps[i],...data};
+    toast('Đã cập nhật cơ hội','success');
+  } else {
+    opps.push({id:nextId(opps),...data});
+    toast('Đã thêm cơ hội mới','success');
+  }
+  save(); closeModal('modal-opp'); renderOpps(); renderDashboard();
+}
+function deleteOpp(id){
+  const o = opps.find(x=>x.id===id);
+  showConfirm('Xóa cơ hội?', `Bạn có chắc muốn xóa cơ hội "${o.name}"? Hành động này không thể hoàn tác.`, ()=>{
+    opps = opps.filter(o=>o.id!==id);
+    save(); renderOpps(); renderDashboard(); toast('Đã xóa cơ hội','success');
+  });
+}
+
+// ============ PROJECTS ============
+function renderProjects(){
+  const search = document.getElementById('proj-search').value.toLowerCase();
+  const region = document.getElementById('proj-filter-region').value;
+  const status = document.getElementById('proj-filter-status').value;
+  let list = projects.filter(p=>{
+    if(region && p.region!==region) return false;
+    if(status && p.status!==status) return false;
+    if(search && !p.name.toLowerCase().includes(search) && !p.code.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  const tbody = document.getElementById('proj-table');
+  if(!list.length){ tbody.innerHTML='<tr><td colspan="9" class="empty">Không có dữ liệu</td></tr>'; return; }
+  tbody.innerHTML = list.map(p=>`
+    <tr>
+      <td style="font-weight:500">${p.name}</td>
+      <td style="font-family:var(--mono);font-size:12px;color:var(--accent)">${p.code}</td>
+      <td><span class="badge badge-gray">${p.region}</span></td>
+      <td style="font-family:var(--mono);font-size:12px">${fmt(p.budget)}</td>
+      <td style="font-family:var(--mono);font-size:12px">${fmt(p.actualCost)}</td>
+      <td style="color:var(--text2);font-size:12px">${p.start||'—'}</td>
+      <td style="color:var(--text2);font-size:12px">${p.end||'—'}</td>
+      <td>${statusBadge(p.status)}</td>
+      <td>
+        ${canEditProj()?`<button class="btn btn-ghost btn-sm" onclick="openProjModal(${p.id})">Sửa</button>`:''}
+        ${canEditProj()?`<button class="btn btn-danger btn-sm" onclick="deleteProj(${p.id})">Xóa</button>`:''}
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openProjModal(id=null){
+  editProjId = id;
+  document.getElementById('modal-proj-title').textContent = id ? 'Chỉnh sửa Dự án' : 'Thêm Dự án';
+  if(id){
+    const p = projects.find(x=>x.id===id);
+    document.getElementById('f-proj-name').value = p.name;
+    document.getElementById('f-proj-code').value = p.code;
+    document.getElementById('f-proj-region').value = p.region;
+    document.getElementById('f-proj-start').value = p.start||'';
+    document.getElementById('f-proj-end').value = p.end||'';
+    document.getElementById('f-proj-budget').value = p.budget||0;
+    document.getElementById('f-proj-cost').value = p.actualCost||0;
+    document.getElementById('f-proj-status').value = p.status;
+    document.getElementById('f-proj-note').value = p.note||'';
+  } else {
+    ['f-proj-name','f-proj-code','f-proj-start','f-proj-end','f-proj-budget','f-proj-cost','f-proj-note'].forEach(id=>document.getElementById(id).value='');
+  }
+  document.getElementById('modal-proj').classList.add('open');
+}
+function saveProj(){
+  const name = document.getElementById('f-proj-name').value.trim();
+  const code = document.getElementById('f-proj-code').value.trim();
+  if(!name||!code){ toast('Vui lòng điền đầy đủ thông tin bắt buộc','warn'); return; }
+  const data = {
+    name, code,
+    region: document.getElementById('f-proj-region').value,
+    start: document.getElementById('f-proj-start').value,
+    end: document.getElementById('f-proj-end').value,
+    budget: Number(document.getElementById('f-proj-budget').value)||0,
+    actualCost: Number(document.getElementById('f-proj-cost').value)||0,
+    status: document.getElementById('f-proj-status').value,
+    note: document.getElementById('f-proj-note').value.trim(),
+  };
+  if(editProjId){
+    const i = projects.findIndex(x=>x.id===editProjId);
+    projects[i] = {...projects[i],...data};
+    toast('Đã cập nhật dự án','success');
+  } else {
+    projects.push({id:nextId(projects),...data});
+    toast('Đã thêm dự án mới','success');
+  }
+  save(); closeModal('modal-proj'); renderProjects(); renderDashboard();
+}
+function deleteProj(id){
+  const p = projects.find(x=>x.id===id);
+  showConfirm('Xóa dự án?', `Bạn có chắc muốn xóa dự án "${p.name}"? Hành động này không thể hoàn tác.`, ()=>{
+    projects = projects.filter(p=>p.id!==id);
+    save(); renderProjects(); renderDashboard(); toast('Đã xóa dự án','success');
+  });
+}
+
+// ============ MAP ============
+const COORDS = {
+  'Hà Nội':[21.0285,105.8542],
+  'TP.HCM':[10.8231,106.6297],
+  'Đà Nẵng':[16.0544,108.2022],
+  'Cần Thơ':[10.0452,105.7469],
+};
+let leafMap, oppLayer, projLayer;
+function initMap(){
+  leafMap = L.map('map',{zoomControl:true}).setView([16,106],6);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    attribution:'©OpenStreetMap ©CartoDB',maxZoom:18
+  }).addTo(leafMap);
+  oppLayer = L.layerGroup().addTo(leafMap);
+  projLayer = L.layerGroup().addTo(leafMap);
+  updateMap();
+}
+function updateMap(){
+  if(!leafMap) return;
+  oppLayer.clearLayers(); projLayer.clearLayers();
+  const oppByRegion = {};
+  opps.forEach(o=>{
+    if(!oppByRegion[o.region]) oppByRegion[o.region]={opps:[],total:0};
+    oppByRegion[o.region].opps.push(o);
+    oppByRegion[o.region].total += Number(o.value||0);
+  });
+  Object.entries(oppByRegion).forEach(([region,data])=>{
+    const c = COORDS[region]; if(!c) return;
+    const marker = L.circleMarker([c[0]+.06,c[1]-.06],{radius:14,fillColor:'#3b82f6',color:'#1d4ed8',weight:2,fillOpacity:.8});
+    marker.bindPopup(`<b style="color:#3b82f6">${region}</b><br>🔵 ${data.opps.length} cơ hội<br>💰 ${fmt(data.total)}`);
+    marker.addTo(oppLayer);
+  });
+  const projByRegion = {};
+  projects.forEach(p=>{
+    if(!projByRegion[p.region]) projByRegion[p.region]={projs:[],total:0};
+    projByRegion[p.region].projs.push(p);
+    projByRegion[p.region].total += Number(p.budget||0);
+  });
+  Object.entries(projByRegion).forEach(([region,data])=>{
+    const c = COORDS[region]; if(!c) return;
+    const marker = L.circleMarker([c[0]-.06,c[1]+.06],{radius:12,fillColor:'#10b981',color:'#059669',weight:2,fillOpacity:.8});
+    marker.bindPopup(`<b style="color:#10b981">${region}</b><br>🟢 ${data.projs.length} dự án<br>💼 ${fmt(data.total)}`);
+    marker.addTo(projLayer);
+  });
+}
+
+// ============ REPORT ============
+function renderReport(){
+  const tbody = document.getElementById('report-table');
+  tbody.innerHTML = projects.map(p=>{
+    const pct = p.status==='Hoàn thành' ? 100 : calcProgress(p.start,p.end);
+    const color = pct>=100?'#10b981':pct>=50?'#3b82f6':'#f59e0b';
+    return `<tr>
+      <td style="font-weight:500">${p.name}</td>
+      <td><span class="badge badge-gray">${p.region}</span></td>
+      <td style="font-size:12px;color:var(--text2)">${p.start||'—'}</td>
+      <td style="font-size:12px;color:var(--text2)">${p.end||'—'}</td>
+      <td style="font-family:var(--mono);font-size:12px">${fmt(p.budget)}</td>
+      <td style="font-family:var(--mono);font-size:12px">${fmt(p.actualCost)}</td>
+      <td style="min-width:160px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" style="width:${pct}%;background:${color}"></div>
+          </div>
+          <span style="font-size:12px;font-weight:600;color:${color};min-width:36px;font-family:var(--mono)">${pct}%</span>
+        </div>
+      </td>
+      <td>${statusBadge(p.status)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ============ MODAL & TOAST ============
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m=>{
+  m.addEventListener('click',e=>{ if(e.target===m) m.classList.remove('open'); });
+});
+let toastTimer;
+function toast(msg, type='success'){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = '';
+  t.classList.add('show', 'toast-'+type);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ============ CONFIRM DIALOG ============
+let confirmCallback = null;
+function showConfirm(title, msg, onOk, okLabel='Xác nhận', okClass='btn-danger'){
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-msg').textContent = msg;
+  const okBtn = document.getElementById('confirm-ok');
+  okBtn.textContent = okLabel;
+  okBtn.className = 'btn ' + okClass;
+  confirmCallback = onOk;
+  document.getElementById('confirm-overlay').classList.add('open');
+}
+document.getElementById('confirm-ok').addEventListener('click',()=>{
+  document.getElementById('confirm-overlay').classList.remove('open');
+  if(confirmCallback) confirmCallback();
+  confirmCallback = null;
+});
+document.getElementById('confirm-cancel').addEventListener('click',()=>{
+  document.getElementById('confirm-overlay').classList.remove('open');
+  confirmCallback = null;
+});
+document.getElementById('confirm-overlay').addEventListener('click',e=>{
+  if(e.target===document.getElementById('confirm-overlay')){
+    document.getElementById('confirm-overlay').classList.remove('open');
+    confirmCallback = null;
+  }
+});
+
+// ============ MOBILE SIDEBAR ============
+function toggleSidebar(){
+  document.getElementById('sidebar').classList.toggle('open');
+}
+document.getElementById('main').addEventListener('click',()=>{
+  if(window.innerWidth<=768) document.getElementById('sidebar').classList.remove('open');
+});
+
+// ============ RESET DATA ============
+function confirmReset(){
+  showConfirm('Đặt lại dữ liệu?', 'Toàn bộ dữ liệu sẽ được đặt lại về dữ liệu mẫu ban đầu. Hành động này không thể hoàn tác.', ()=>{
+    opps = [...SEED_OPPS];
+    projects = [...SEED_PROJS];
+    save();
+    renderAll();
+    toast('Đã đặt lại dữ liệu mẫu','success');
+  }, 'Đặt lại', 'btn-danger');
+}
+
+// ============ EXPORT CSV ============
+function exportReport(){
+  const rows = [['Tên dự án','Địa bàn','Bắt đầu','Kết thúc KH','Ngân sách','Chi phí TT','% Hoàn thành','Trạng thái']];
+  projects.forEach(p=>{
+    const pct = p.status==='Hoàn thành'?100:calcProgress(p.start,p.end);
+    rows.push([p.name,p.region,p.start||'',p.end||'',p.budget,p.actualCost,pct+'%',p.status]);
+  });
+  const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'bao-cao-tien-do-'+(new Date().toISOString().slice(0,10))+'.csv';
+  a.click();
+  toast('Đã xuất file CSV','success');
+}
+
+function renderAll(){ renderOpps(); renderProjects(); renderDashboard(); renderReport(); }
+
+// INIT
+init();
+const savedRole = localStorage.getItem('bizops_role') || 'admin';
+switchRole(savedRole);
+renderAll();
+</script>
+</body>
+</html>
